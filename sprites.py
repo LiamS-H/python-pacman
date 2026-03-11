@@ -1,8 +1,8 @@
 import pygame
 
-import enum
 from dataclasses import dataclass
-from pacman import Direction, PacMan, Tile
+from pac_enums import Direction, Tile
+from pacman import PacMan
 
 tile_set = pygame.image.load("./assets/tileset.png").convert_alpha()
 
@@ -39,15 +39,31 @@ def get_ghost_sprite(
     key = (idle, direction, color)
     if key in _ghost_cache:
         return _ghost_cache[key]
+    index = ghost_dir_to_index[direction]
 
-    sprite = pacman_set.subsurface
+    sprite = pacman_set.subsurface(
+        pygame.Rect((index * 2 + idle) * 16, (4 + color) * 16, 16, 16)
+    )
+    sprite = pygame.transform.scale(sprite, (16, 16))
+    _ghost_cache[key] = sprite
+    return sprite
 
 
 def get_scared_ghost_sprite(idle: int, direction: Direction, blink: int):
-    key = (
-        idle,
-        direction,
-    )
+    key = (idle, direction, 0, blink)
+    if key in _ghost_cache:
+        return _ghost_cache[key]
+    rect = None
+    if blink == 0 or blink == 1:
+        rect = pygame.Rect((8 + blink * 2 + idle) * 16, 4 * 16, 16, 16)
+    if blink == 3:
+        index = ghost_dir_to_index[direction]
+        rect = pygame.Rect((8 + index) * 16, 5 * 16, 16, 16)
+    assert rect != None
+    sprite = pacman_set.subsurface(rect)
+    sprite = pygame.transform.scale(sprite, (16, 16))
+    _ghost_cache[key] = sprite
+    return sprite
 
 
 def get_pacman_sprite(mouth: int, direction: Direction):
@@ -142,14 +158,7 @@ def bake_tiles(game: PacMan) -> list[list[RenderTile | None]]:
             if neighbors == 1:
                 baked_row.append(None)
                 continue
-            if neighbors == 2:
-                if right_solid:
-                    baked_row.append(RenderTile(90 if below_solid else 0, index + 1))
-                    continue
-                if left_solid:
-                    baked_row.append(RenderTile(180 if below_solid else 270, index + 1))
-                    continue
-            if neighbors == 3:
+            if neighbors == 2 or neighbors == 3:
                 if right_solid and left_solid:
                     if tile == Tile.JAIL_WALL:
                         if right == Tile.JAIL_DOOR:
@@ -162,6 +171,12 @@ def bake_tiles(game: PacMan) -> list[list[RenderTile | None]]:
                     continue
                 if above_solid and below_solid:
                     baked_row.append(RenderTile(90 if right_solid else 270, index))
+                    continue
+                if right_solid:
+                    baked_row.append(RenderTile(90 if below_solid else 0, index + 1))
+                    continue
+                if left_solid:
+                    baked_row.append(RenderTile(180 if below_solid else 270, index + 1))
                     continue
             if neighbors == 4:
                 if not Tile.is_solid(game.grid[(y + 1) % h][(x + 1) % w]):

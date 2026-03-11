@@ -1,6 +1,8 @@
 import pygame
 
-from pacman import Direction, PacMan, Tile
+from ghost import Behavior
+from pac_enums import Direction, Tile
+from pacman import PacMan
 
 
 SCALE = 3
@@ -14,7 +16,14 @@ clock = pygame.time.Clock()
 running = True
 time = 0
 
-from sprites import RenderTile, bake_tiles, get_pacman_sprite, get_tile_sprite
+from sprites import (
+    RenderTile,
+    bake_tiles,
+    get_ghost_sprite,
+    get_pacman_sprite,
+    get_scared_ghost_sprite,
+    get_tile_sprite,
+)
 
 maze_surface = pygame.Surface((BASE_WIDTH, BASE_HEIGHT))
 for y, row in enumerate(bake_tiles(game)):
@@ -74,6 +83,32 @@ while running:
         get_pacman_sprite((time // 60) % 4, game.direction),
         (game.pac_f_x * 16, game.pac_f_y * 16),
     )
+
+    ghost_idle = (time // 120) % 2
+    for ghost in game.ghosts:
+        render_surface.blit(
+            get_ghost_sprite(0, ghost.direction, ghost.color),
+            (ghost.target[0] * 16, ghost.target[1] * 16),
+        )
+        if ghost.behavior == Behavior.JAIL:
+            render_surface.blit(
+                get_scared_ghost_sprite(ghost_idle, ghost.direction, 3),
+                (ghost.f_x * 16, ghost.f_y * 16),
+            )
+        elif ghost.behavior == Behavior.HIDE:
+            render_surface.blit(
+                get_scared_ghost_sprite(
+                    ghost_idle,
+                    ghost.direction,
+                    (time // (260 - 20 * int(game.powered_up / 1000))) % 2,
+                ),
+                (ghost.f_x * 16, ghost.f_y * 16),
+            )
+        else:
+            render_surface.blit(
+                get_ghost_sprite(ghost_idle, ghost.direction, ghost.color),
+                (ghost.f_x * 16, ghost.f_y * 16),
+            )
 
     pygame.transform.scale(render_surface, (SCREEN_WIDTH, SCREEN_HEIGHT), screen)
     pygame.display.flip()
